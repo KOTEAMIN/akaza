@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SNS 이용률 분석</title>
+    <!-- Tailwind CSS CDN을 사용하여 간단한 스타일링을 적용합니다 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter 폰트를 사용하여 가독성을 높입니다 -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+    </style>
+    <!-- Chart.js 라이브러리를 CDN에서 불러와서 차트를 그립니다 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-4xl w-full mx-auto text-center mb-8 bg-white p-8 rounded-2xl shadow-lg">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-900 leading-tight mb-2">
+            SNS 이용률 변화 분석 (2010-2011) - 고태민 -
+        </h1>
+        <p class="text-lg text-gray-600 mb-6">
+            서울시 각 자치구의 주요 SNS 플랫폼 이용률 변화를 시각화했습니다.
+        </p>
+
+        <!-- 자치구 선택 드롭다운 메뉴 -->
+        <div class="mb-6 flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+            <label for="district-select" class="text-gray-700 font-semibold">자치구 선택:</label>
+            <select id="district-select" class="p-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="서울시">서울시 (전체)</option>
+                <option value="노원구">노원구</option>
+                <option value="은평구">은평구</option>
+                <option value="서대문구">서대문구</option>
+                <option value="마포구">마포구</option>
+            </select>
+        </div>
+
+        <!-- 차트가 그려질 캔버스 영역 -->
+        <div class="bg-white p-4 rounded-xl shadow-lg border border-gray-200">
+            <canvas id="snsChart"></canvas>
+        </div>
+
+        <p class="mt-8 text-gray-400 text-sm">
+            데이터 출처: 서울특별시, 서울서베이 (공공데이터포털)
+        </p>
+    </div>
+
+    <script>
+        // CSV 데이터 스니펫을 JavaScript 객체로 변환합니다.
+        // 실제 프로젝트에서는 서버에서 CSV 파일을 읽어와 JSON으로 파싱하는 과정을 거칩니다.
+        const snsData = {
+            "서울시": {
+                "2010": { "싸이월드": 47.6, "트위터": 18.6, "페이스북": 6.3 },
+                "2011": { "싸이월드": 41.4, "트위터": 34.0, "페이스북": 48.5 }
+            },
+            "노원구": {
+                "2010": { "싸이월드": 42.5, "트위터": 14.8, "페이스북": 3.8 },
+                "2011": { "싸이월드": 45.7, "트위터": 29.5, "페이스북": 20.6 }
+            },
+            "은평구": {
+                "2010": { "싸이월드": 43.6, "트위터": 13.9, "페이스북": 4.5 },
+                "2011": { "싸이월드": 41.4, "트위터": 48.5, "페이스북": 15.1 }
+            },
+            "서대문구": {
+                "2010": { "싸이월드": 49.9, "트위터": 19.9, "페이스북": 4.0 },
+                "2011": { "싸이월드": 40.0, "트위터": 28.2, "페이스북": 14.3 }
+            },
+            "마포구": {
+                "2010": { "싸이월드": 53.0, "트위터": 20.5, "페이스북": 11.9 },
+                "2011": { "싸이월드": 50.6, "트위터": 38.4, "페이스북": 28.3 }
+            }
+        };
+
+        const ctx = document.getElementById('snsChart').getContext('2d');
+        let myChart; // 차트 인스턴스를 저장할 변수
+
+        // 드롭다운 메뉴의 변경사항을 감지하는 이벤트 리스너
+        document.getElementById('district-select').addEventListener('change', (event) => {
+            const selectedDistrict = event.target.value;
+            updateChart(selectedDistrict);
+        });
+
+        /**
+         * 선택된 자치구에 따라 차트를 업데이트하는 함수
+         * @param {string} district - 선택된 자치구 이름
+         */
+        function updateChart(district) {
+            // 기존 차트 인스턴스가 있으면 파괴하여 메모리 누수를 방지합니다.
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const dataPoints = snsData[district];
+            const labels = ["2010년", "2011년"];
+
+            const datasets = [{
+                label: '싸이월드 이용률 (%)',
+                data: [dataPoints['2010']['싸이월드'], dataPoints['2011']['싸이월드']],
+                borderColor: 'rgb(255, 99, 132)',
+                backgroundColor: 'rgba(255, 99, 132, 0.5)',
+                tension: 0.4
+            }, {
+                label: '트위터 이용률 (%)',
+                data: [dataPoints['2010']['트위터'], dataPoints['2011']['트위터']],
+                borderColor: 'rgb(54, 162, 235)',
+                backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                tension: 0.4
+            }, {
+                label: '페이스북 이용률 (%)',
+                data: [dataPoints['2010']['페이스북'], dataPoints['2011']['페이스북']],
+                borderColor: 'rgb(75, 192, 192)',
+                backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                tension: 0.4
+            }];
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false, // 반응형으로 비율 유지
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `${district} SNS 이용률 변화`,
+                            font: {
+                                size: 18,
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '이용률 (%)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 페이지 로드 시 초기 차트 생성 (기본값: 서울시)
+        window.onload = () => {
+            updateChart('서울시');
+        };
+    </script>
+</body>
+</html>
